@@ -55,26 +55,6 @@ It is meant as a compact, readable reference for how the pieces of an RPC system
 └──────────────┘                                         └───────────────────────────┘
 ```
 
-### Source layout
-
-| Path | Responsibility |
-|------|----------------|
-| `rpc_src/core/` | Executables' entry points (`servers_main`, `client_main`), `RpcClient`, the example `RpcService`, error codes |
-| `rpc_src/network/` | Listening socket, `Connection`, `ConnectionManager`, and the `MessageCycle` event loop (`epoll` / `kqueue`) |
-| `rpc_src/protocol/` | `RpcHeader`, `RpcRequest`, `RpcResponse` and their (de)serialization |
-| `rpc_src/serializer/` | JSON and Protobuf serializers behind a `SerializerManager` |
-| `rpc_src/service/` | `Service` interface and the singleton `ServiceManager` (registration, dispatch, async handling) |
-| `rpc_src/registry/` | ZooKeeper-backed `ServiceRegistry` |
-| `rpc_src/conn_balancer/` | `LoadBalancer` strategies and `ZkConnHandler` (server discovery) |
-| `rpc_src/thread_pool/` | Priority thread pool and its singleton wrapper (see its own README) |
-| `rpc_src/compress_data/` | Zstd compression helper |
-| `rpc_src/encrypt/` | Session-key encryption layer (see [Security notes](#security-notes)) |
-| `rpc_src/load_config/` | Typed loaders for the JSON configuration files |
-| `rpc_src/tools/` | `stress_test_client` |
-| `protos/` | Protobuf definitions and generated code |
-| `config/` | Server, client and registry configuration |
-| `docs/` | Key-management guide |
-
 ---
 
 ## Requirements
