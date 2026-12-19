@@ -1,26 +1,20 @@
 #!/bin/bash
 
-# RPC 压测脚本
-# 使用方法：./stress_test.sh [OPTIONS]
+CONCURRENT_CLIENTS=10
+REQUESTS_PER_CLIENT=100
+TEST_DURATION=0
+SERVER_HOST="127.0.0.1"
+SERVER_PORT=8989
+OUTPUT_FILE="stress_test_results.txt"
+BUILD_DIR="build"
+VERBOSE=false
 
-# 默认参数
-CONCURRENT_CLIENTS=10    # 并发客户端数量
-REQUESTS_PER_CLIENT=100  # 每个客户端的请求数
-TEST_DURATION=0          # 测试时长（秒），0表示不限制时长
-SERVER_HOST="127.0.0.1"  # 服务器地址
-SERVER_PORT=8989         # 服务器端口
-OUTPUT_FILE="stress_test_results.txt"  # 结果输出文件
-BUILD_DIR="build"        # 构建目录
-VERBOSE=false            # 是否显示详细日志
-
-# 颜色定义
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-# 帮助信息
 show_help() {
     echo "RPC 压测脚本"
     echo ""
@@ -43,7 +37,6 @@ show_help() {
     echo "  $0 -c 100 -r 1000 -o results.txt   # 自定义输出文件"
 }
 
-# 解析命令行参数
 while [[ $# -gt 0 ]]; do
     case $1 in
         -c|--clients)
@@ -90,7 +83,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# 验证参数
 if [[ ! $CONCURRENT_CLIENTS =~ ^[0-9]+$ ]] || [[ $CONCURRENT_CLIENTS -le 0 ]]; then
     echo -e "${RED}错误: 并发客户端数量必须是正整数${NC}"
     exit 1
@@ -106,7 +98,6 @@ if [[ ! $TEST_DURATION =~ ^[0-9]+$ ]] || [[ $TEST_DURATION -lt 0 ]]; then
     exit 1
 fi
 
-# 检查构建目录和可执行文件
 if [[ ! -d "$BUILD_DIR" ]]; then
     echo -e "${RED}错误: 构建目录 '$BUILD_DIR' 不存在${NC}"
     echo "请先运行 './rpc_build.sh' 构建项目"
@@ -120,11 +111,9 @@ if [[ ! -f "$CLIENT_BINARY" ]]; then
     exit 1
 fi
 
-# 创建临时目录
 TEMP_DIR=$(mktemp -d)
 trap "rm -rf $TEMP_DIR" EXIT
 
-# 打印测试配置
 echo -e "${BLUE}========== RPC 压测配置 ==========${NC}"
 echo -e "${YELLOW}并发客户端数量:${NC} $CONCURRENT_CLIENTS"
 echo -e "${YELLOW}每客户端请求数:${NC} $REQUESTS_PER_CLIENT"
@@ -138,7 +127,6 @@ echo -e "${YELLOW}总请求数:${NC} $((CONCURRENT_CLIENTS * REQUESTS_PER_CLIENT
 echo -e "${BLUE}=================================${NC}"
 echo
 
-# 检查服务器是否可达
 echo -e "${YELLOW}检查服务器连接...${NC}"
 if ! nc -z $SERVER_HOST $SERVER_PORT 2>/dev/null; then
     echo -e "${RED}警告: 无法连接到 $SERVER_HOST:$SERVER_PORT${NC}"
@@ -152,14 +140,11 @@ else
     echo -e "${GREEN}服务器连接正常${NC}"
 fi
 
-# 开始压测
 echo -e "${GREEN}开始压测...${NC}"
 START_TIME=$(date +%s)
 
-# 计算总请求数
 TOTAL_REQUESTS=$((CONCURRENT_CLIENTS * REQUESTS_PER_CLIENT))
 
-# 构建压测客户端参数
 CLIENT_ARGS="-c $CONCURRENT_CLIENTS -n $TOTAL_REQUESTS"
 if [[ $TEST_DURATION -gt 0 ]]; then
     CLIENT_ARGS="-c $CONCURRENT_CLIENTS -t $TEST_DURATION"
@@ -171,7 +156,6 @@ fi
 
 echo -e "${YELLOW}运行命令: $CLIENT_BINARY $CLIENT_ARGS${NC}"
 
-# 运行压测客户端
 $CLIENT_BINARY $CLIENT_ARGS > "$TEMP_DIR/stress_test.log" 2>&1
 TEST_EXIT_CODE=$?
 
@@ -184,11 +168,9 @@ else
     echo -e "${RED}压测失败，退出码: $TEST_EXIT_CODE${NC}"
 fi
 
-# 显示结果
 echo -e "${BLUE}========== 压测结果 ==========${NC}"
 cat "$TEMP_DIR/stress_test.log"
 
-# 保存详细结果到文件
 {
     echo "==================== RPC 压测结果 ===================="
     echo "测试时间: $(date)"
@@ -206,7 +188,6 @@ cat "$TEMP_DIR/stress_test.log"
 
 echo -e "${GREEN}详细结果已保存到: $OUTPUT_FILE${NC}"
 
-# 提供优化建议
 echo -e "${BLUE}========== 优化建议 ==========${NC}"
 if [[ $(echo "$success_rate < 95" | bc -l) -eq 1 ]]; then
     echo -e "${RED}• 成功率偏低，建议检查服务器性能和网络连接${NC}"

@@ -8,9 +8,9 @@ namespace rpc
 
     struct RpcHeader
     {
-        uint32_t magic_number;   // 魔数
-        uint32_t message_length; // 消息体长度
-        uint32_t sequence_id;    // 序列号
+        uint32_t magic_number;
+        uint32_t message_length;
+        uint32_t sequence_id;
 
         static const uint32_t MAGIC;
     };
@@ -21,7 +21,7 @@ namespace rpc
         virtual ~RpcMessage() = default;
         virtual bool Serialize(std::string &out) const = 0;
         virtual bool Deserialize(const std::string &in) = 0;
-        uint32_t sequence_id_; // 序列号
+        uint32_t sequence_id_;
         uint32_t getSequenceId() const { return sequence_id_; }
         void setSequenceId(uint32_t sequence_id) { sequence_id_ = sequence_id; }
     };
@@ -41,9 +41,9 @@ namespace rpc
         bool Deserialize(const std::string &in) override;
 
     private:
-        std::string service_name_; // 服务名
-        std::string method_name_;  // 函数名
-        std::string payload_;      // 参数
+        std::string service_name_;
+        std::string method_name_;
+        std::string payload_;
     };
 
     class RpcResponse : public RpcMessage

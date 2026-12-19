@@ -1,4 +1,3 @@
-// 服务注册配置
 #include <string>
 #include <cstdint>
 #include <vector>
@@ -8,9 +7,9 @@ namespace rpc
 {
     enum class LoadBalanceStrategy
     {
-        ROUND_ROBIN,       // 轮询
-        RANDOM,            // 随机
-        WEIGHT_ROUND_ROBIN // 加权轮询
+        ROUND_ROBIN,
+        RANDOM,
+        WEIGHT_ROUND_ROBIN
     };
     struct RegistryInfo
     {
@@ -43,8 +42,8 @@ namespace rpc
         ServiceRegistryConfig &operator=(ServiceRegistryConfig &&) = delete;
 
     private:
-        std::vector<RegistryInfo> registry_nodes_; // 注册节点
-        std::string service_name_;    // 服务名称
-        std::string service_version_; // 服务版本
+        std::vector<RegistryInfo> registry_nodes_;
+        std::string service_name_;
+        std::string service_version_;
     };
 } // namespace rpc

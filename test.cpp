@@ -23,7 +23,6 @@ struct B4 {
 };
 #pragma pack()
 
-// 添加一个普通结构体作为对比
 struct Normal {
  char a;
  int b;
@@ -33,7 +32,6 @@ struct Normal {
  char f;
 };
 
-// 添加一个明确指定对齐值的结构体
 struct C1_explicit {
  char a;
  int b;
@@ -43,14 +41,12 @@ struct C1_explicit {
  char f;
 } __attribute__((aligned(16)));
 
-// 1. 普通结构体（默认对齐）
 struct NormalSimple {
     char a;
     int b;
     char c;
 };
 
-// 2. #pragma pack(1) - 紧密打包
 #pragma pack(1)
 struct Packed1 {
     char a;
@@ -59,7 +55,6 @@ struct Packed1 {
 };
 #pragma pack()
 
-// 3. #pragma pack(2) - 最大对齐2字节
 #pragma pack(2)
 struct Packed2 {
     char a;
@@ -68,7 +63,6 @@ struct Packed2 {
 };
 #pragma pack()
 
-// 4. #pragma pack(16) - 最大对齐16字节
 #pragma pack(16)
 struct Packed16 {
     char a;
@@ -77,28 +71,24 @@ struct Packed16 {
 };
 #pragma pack()
 
-// 5. __attribute__((aligned)) - 默认最大对齐
 struct AlignedDefault {
     char a;
     int b;
     char c;
 } __attribute__((aligned));
 
-// 6. __attribute__((aligned(8))) - 指定8字节对齐
 struct Aligned8 {
     char a;
     int b;
     char c;
 } __attribute__((aligned(8)));
 
-// 7. __attribute__((aligned(32))) - 指定32字节对齐
 struct Aligned32 {
     char a;
     int b;
     char c;
 } __attribute__((aligned(32)));
 
-// 8. 组合使用：#pragma pack + __attribute__
 #pragma pack(1)
 struct PackedAndAligned {
     char a;

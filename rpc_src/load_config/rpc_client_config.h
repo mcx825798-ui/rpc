@@ -10,10 +10,6 @@
 #include "thread_pool_config.h"
 #include "registry_config.h"
 
-/**
- * 加载 rpc_client_config.json 文件，客户端的配置
- **/
-
 namespace rpc
 {
 

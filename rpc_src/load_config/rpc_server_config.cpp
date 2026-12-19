@@ -17,14 +17,12 @@ namespace rpc
 
             nlohmann::json config = nlohmann::json::parse(file);
 
-            // 基本配置
             SetServersNamePrefix(config.value("servers_name_prefix", "rpc"));
             SetServersIp(config.value("servers_ip", "0.0.0.0"));
             SetServersPort(config.value("servers_port", 8989));
             SetTimeout(config.value("timeout", 3000));
             SetMaxConnections(config.value("max_connections", 1000));
 
-            // 初始化注册配置
             if (config.contains("register_config"))
             {
                 std::string register_config_file = config.value("register_config", "../config/servers.json");
@@ -35,7 +33,6 @@ namespace rpc
                 }
             }
 
-            // 初始化线程池配置
             if (config.contains("thread_pool"))
             {
                 if (!thread_pool_config_->InitThreadPoolConfig(config["thread_pool"]))
@@ -55,7 +52,6 @@ namespace rpc
                 }
             }
 
-            // 初始化负载均衡器
             if (config.contains("load_balance_strategy"))
             {
                 std::string strategy = config["load_balance_strategy"];

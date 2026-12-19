@@ -16,7 +16,6 @@ namespace rpc
 
     Connection::Connection(int fd) : fd_(fd)
     {
-        // 先检查 fd 的有效性
         if (fd_ < 0)
         {
             LOG_ERROR("connection fd is invalid: {}", fd_);
@@ -24,7 +23,6 @@ namespace rpc
             return;
         }
 
-        // 检查是否是 socket
         int type;
         socklen_t type_len = sizeof(type);
         if (getsockopt(fd_, SOL_SOCKET, SO_TYPE, &type, &type_len) < 0)
@@ -34,7 +32,6 @@ namespace rpc
             return;
         }
 
-        // 获取对端地址信息
         struct sockaddr_in addr;
         socklen_t len = sizeof(addr);
         memset(&addr, 0, sizeof(addr));
@@ -61,8 +58,6 @@ namespace rpc
         try {
             Close();
         } catch (const std::exception& e) {
-            // 在析构函数中不应该抛出异常，只记录错误
-            // 注意：这里不能使用LOG_ERROR，因为Logger可能已经被销毁
             std::cerr << "Exception in Connection destructor: " << e.what() << std::endl;
         } catch (...) {
             std::cerr << "Unknown exception in Connection destructor" << std::endl;
@@ -78,7 +73,6 @@ namespace rpc
             timeout.tv_sec = timeout_ms / 1000;
             timeout.tv_usec = (timeout_ms % 1000) * 1000;
 
-            // 每次循环都需要重新设置 fd_set
             FD_ZERO(&read_set);
             FD_SET(fd_, &read_set);
 
@@ -87,7 +81,6 @@ namespace rpc
             {
                 if (errno == EINTR)
                 {
-                    // 如果是被信号中断，则继续
                     continue;
                 }
                 LOG_ERROR("select error, fd: {}, errno: {}", fd_, errno);
@@ -96,12 +89,10 @@ namespace rpc
 
             if (ret == 0)
             {
-                // 超时
                 LOG_ERROR("read timeout after {} ms, fd: {}", timeout_ms, fd_);
                 return false;
             }
 
-            // 有数据可读，调用已有的 Read 函数
             if (!Read())
             {
                 LOG_ERROR("read failed after select, fd: {}", fd_);
@@ -114,7 +105,6 @@ namespace rpc
 
     bool Connection::Read()
     {
-        // 检查连接状态
         if (state_ != State::CONNECTED)
         {
             LOG_ERROR("Connection is not in CONNECTED state, fd: {}, state: {}", 
@@ -125,7 +115,6 @@ namespace rpc
         char buf[4096];
         bool has_read_data = false;
         
-        // 在边缘触发模式下，需要循环读取直到EAGAIN
         while (true)
         {
             ssize_t n = read(fd_, buf, sizeof(buf));
@@ -133,10 +122,9 @@ namespace rpc
             {
                 if (errno == EAGAIN || errno == EWOULDBLOCK)
                 {
-                    // 在边缘触发模式下，这表示所有数据都已读取完毕
                     LOG_DEBUG("No more data available now, fd: {} (read {} bytes total)", 
                              fd_, has_read_data ? "some" : "no");
-                    return has_read_data || !has_read_data; // 即使没读到数据也不算错误
+                    return has_read_data || !has_read_data;
                 }
                 LOG_ERROR("read error, fd: {}, errno: {}, error: {}", fd_, errno, strerror(errno));
                 state_ = State::DISCONNECTED;
@@ -147,13 +135,12 @@ namespace rpc
             {
                 // // LOG_INFO("connection closed by peer, fd: {}", fd_);
                 state_ = State::DISCONNECTED;
-                return false; // 连接关闭
+                return false;
             }
 
             has_read_data = true;
             LOG_DEBUG("Read {} bytes from fd: {}", n, fd_);
 
-            // 检查缓冲区大小
             if (read_buffer_.size() + n > MAX_BUFFER_SIZE)
             {
                 LOG_ERROR("read buffer overflow, fd: {}, current size: {}, trying to add: {}", 
@@ -164,7 +151,6 @@ namespace rpc
 
             read_buffer_.insert(read_buffer_.end(), buf, buf + n);
             
-            // 如果读取的数据小于缓冲区大小，可能已经读完了
             if (n < sizeof(buf))
             {
                 break;
@@ -180,13 +166,11 @@ namespace rpc
         {
             try
             {
-                // vector<char> 转换为 string
                 std::string encrypted_data(read_buffer_.begin(), read_buffer_.end());
 
                 // // LOG_INFO("ProcessMessage: encrypted_data size: {}, fd: {}", 
                         // encrypted_data.size(), fd_);
 
-                // 解密数据
                 std::string decrypted_data;
 
                 if (encrypted_data.empty())
@@ -205,7 +189,6 @@ namespace rpc
                 // // LOG_INFO("ProcessMessage: decrypted_data size: {}, fd: {}", 
                 //         decrypted_data.size(), fd_);
 
-                // 检查解密后的数据
                 if (decrypted_data.empty())
                 {
                     LOG_ERROR("Decrypted data is empty, fd: {}", fd_);
@@ -223,12 +206,11 @@ namespace rpc
                 // // LOG_INFO("ProcessMessage: decompressed_data size: {}, fd: {}", 
                 //         decompressed_data.size(), fd_);
 
-                // 检查数据长度是否足够包含头部
                 if (decompressed_data.size() < sizeof(RpcHeader))
                 {
                     LOG_DEBUG("Waiting for more data, current size: {}, need: {}",
                              decompressed_data.size(), sizeof(RpcHeader));
-                    return true; // 数据不完整，等待更多数据
+                    return true;
                 }
 
                 RpcRequest request;
@@ -241,11 +223,9 @@ namespace rpc
 
                 // // LOG_INFO("ProcessMessage: successfully deserialized request, fd: {}", fd_);
 
-                // 处理消息
                 HandleMessage(request);
 
-                // 清理已处理的数据
-                read_buffer_.clear(); // 因为我们已经处理完整个加密数据
+                read_buffer_.clear();
             }
             catch (const std::exception &e)
             {
@@ -258,7 +238,6 @@ namespace rpc
 
     bool Connection::Write(const std::string &data)
     {
-        // 检查连接状态
         if (state_ != State::CONNECTED)
         {
             LOG_ERROR("Connection is not in CONNECTED state for write, fd: {}, state: {}", 
@@ -272,10 +251,8 @@ namespace rpc
             return false;
         }
 
-        // 添加到写缓冲
         write_buffer_.insert(write_buffer_.end(), data.begin(), data.end());
 
-        // 尝试发送数据
         while (!write_buffer_.empty())
         {
             ssize_t n = write(fd_, write_buffer_.data(), write_buffer_.size());
@@ -283,7 +260,7 @@ namespace rpc
             {
                 if (errno == EAGAIN || errno == EWOULDBLOCK)
                 {
-                    break; // 非阻塞模式下暂时无法发送
+                    break;
                 }
                 LOG_ERROR("write error, fd: {}, errno: {}", fd_, errno);
                 state_ = State::DISCONNECTED;

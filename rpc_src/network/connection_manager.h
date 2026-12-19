@@ -22,7 +22,6 @@ namespace rpc
         std::shared_ptr<Connection> GetConnection(int fd);
         size_t GetConnectionCount() const;
         void CloseAll();
-        // 禁用拷贝和移动
         ~ConnectionManager();
         ConnectionManager(const ConnectionManager &) = delete;
         ConnectionManager &operator=(const ConnectionManager &) = delete;
@@ -30,7 +29,6 @@ namespace rpc
         ConnectionManager &operator=(ConnectionManager &&) = delete;
 
     private:
-        // 连接管理
         ConnectionManager() = default;
         std::unordered_map<int, std::shared_ptr<Connection>> connections_;
         mutable std::mutex mutex_;

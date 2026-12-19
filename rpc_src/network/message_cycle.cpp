@@ -14,10 +14,8 @@
 namespace rpc
 {
 
-    // 定义一个原子标志来指示是否应该停止
     static std::atomic<bool> stop_flag(false);
 
-    // 信号处理函数需要在命名空间外部
     static void signalHandler(int signum)
     {
         stop_flag = true;
@@ -26,7 +24,6 @@ namespace rpc
         : running_(true), connection_manager_(manager)
     {
 #ifdef __APPLE__
-        // macOS: 创建 kqueue
         kqueue_fd_ = kqueue();
         if (kqueue_fd_ == -1)
         {
@@ -34,7 +31,6 @@ namespace rpc
             throw std::runtime_error("Failed to create kqueue");
         }
 #else
-        // Linux: 创建 epoll
         epoll_fd_ = epoll_create1(0);
         if (epoll_fd_ == -1)
         {
@@ -43,7 +39,6 @@ namespace rpc
         }
 #endif
 
-        // 注册信号处理函数
         if (::signal(SIGINT, signalHandler) == SIG_ERR)
         {
             LOG_ERROR("Failed to register signal handler");
@@ -60,17 +55,16 @@ namespace rpc
 
             if (fd < 0 || !IsValidFileDescriptor(fd))
             {
-                continue; // 跳过无效的文件描述符
+                continue;
             }
 
             if (events[i].flags & EV_ERROR)
             {
                 LOG_ERROR("event error on fd: {}", fd);
-                RemoveConnection(fd); // 移除无效的连接
+                RemoveConnection(fd);
                 continue;
             }
 
-            // 这样写是为了限制 lock 的生命周期，提高并发性能
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 if (listen_fds_.find(fd) != listen_fds_.end())
@@ -80,7 +74,6 @@ namespace rpc
                 }
             }
 
-            // 检查连接是否存在
             auto conn = connection_manager_->GetConnection(fd);
             if (!conn)
             {
@@ -88,7 +81,6 @@ namespace rpc
                 RemoveConnection(fd);
                 continue;
             }
-            // 处理客户端数据
             if (events[i].filter == EVFILT_READ)
             {
                 HandleClientData(fd);
@@ -110,7 +102,6 @@ namespace rpc
                 continue;
             }
 
-            // 使用listen_fds_集合判断是否为监听socket
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 if (listen_fds_.find(fd) != listen_fds_.end())
@@ -122,7 +113,6 @@ namespace rpc
             }
             // // LOG_INFO("handle epoll event success,before handle client data, fd: {}", fd);
 
-            // 处理客户端数据
             if (events[i].events & EPOLLIN)
             {
                 HandleClientData(fd);
@@ -203,14 +193,12 @@ namespace rpc
     {
         // // LOG_INFO("MessageCycle destructor called");
         
-        // 停止运行
         running_ = false;
         stop_flag = true;
 
         try {
             std::lock_guard<std::mutex> lock(mutex_);
             
-            // 清理监听文件描述符
             for (int fd : listen_fds_)
             {
                 try {
@@ -231,7 +219,6 @@ namespace rpc
             }
             listen_fds_.clear();
 
-            // 清理事件循环文件描述符
 #ifdef __APPLE__
             if (kqueue_fd_ >= 0)
             {
@@ -261,7 +248,6 @@ namespace rpc
         struct sockaddr_in client_addr;
         socklen_t addr_len = sizeof(client_addr);
 
-        // 接受新连接
         int client_fd = ::accept(listen_fd, (struct sockaddr *)&client_addr, &addr_len);
         if (client_fd < 0)
         {
@@ -276,24 +262,20 @@ namespace rpc
 
         try
         {
-            // 设置非阻塞
             int flags = fcntl(client_fd, F_GETFL, 0);
             if (flags < 0 || fcntl(client_fd, F_SETFL, flags | O_NONBLOCK) < 0)
             {
                 throw std::runtime_error("Set nonblock failed");
             }
 
-            // 设置TCP选项
             int optval = 1;
             if (setsockopt(client_fd, IPPROTO_TCP, TCP_NODELAY, &optval, sizeof(optval)) < 0)
             {
                 throw std::runtime_error("Set TCP_NODELAY failed");
             }
 
-            // 创建连接对象
             auto conn = std::make_shared<Connection>(client_fd);
 
-            // 设置回调
             conn->SetMessageCallback(
                 [this](const std::shared_ptr<Connection> &conn, const RpcRequest &request)
                 {
@@ -306,10 +288,8 @@ namespace rpc
                     RemoveConnection(conn->GetFd());
                 });
 
-            // 添加到连接管理器
             connection_manager_->AddConnection(conn);
 
-            // 注册到事件循环
 #ifdef __APPLE__
             struct kevent kev;
             EV_SET(&kev, client_fd, EVFILT_READ, EV_ADD | EV_ENABLE, 0, 0, nullptr);
@@ -319,7 +299,7 @@ namespace rpc
             }
 #else
             struct epoll_event ev;
-            ev.events = EPOLLIN | EPOLLET; // 使用边缘触发
+            ev.events = EPOLLIN | EPOLLET;
             ev.data.fd = client_fd;
             if (epoll_ctl(epoll_fd_, EPOLL_CTL_ADD, client_fd, &ev) == -1)
             {
@@ -339,21 +319,18 @@ namespace rpc
     void MessageCycle::HandleRpcRequest(const std::shared_ptr<Connection> &conn,
                                         const RpcRequest &request)
     {
-        // 默认使用异步处理来提高性能
         HandleRpcRequestAsync(conn, request);
     }
 
     void MessageCycle::HandleRpcRequestAsync(const std::shared_ptr<Connection> &conn,
                                            const RpcRequest &request)
     {
-        // 确保线程池已初始化
         if (!meeting_ctrl::ThreadPoolSingleton::exists()) {
             meeting_ctrl::ThreadPoolSingleton::init(std::thread::hardware_concurrency());
             LOG_INFO("ThreadPool initialized in MessageCycle with {} threads", 
                     std::thread::hardware_concurrency());
         }
 
-        // 使用高优先级异步处理RPC请求
         auto future = meeting_ctrl::ThreadPoolSingleton::getInstance().enqueue(
             meeting_ctrl::TaskPriority::HIGH,
             [this, conn, request]() {
@@ -361,12 +338,10 @@ namespace rpc
             }
         );
 
-        // 检查任务是否成功提交
         if (!future.valid()) {
             LOG_ERROR("Failed to enqueue RPC request - ThreadPool may be stopped: service={}, method={}, sequence={}",
                       request.getServiceName(), request.getMethodName(), request.getSequenceId());
             
-            // 线程池不可用时，直接发送错误响应
             SendErrorResponse(conn, request.getSequenceId(),
                               ErrorCode::INTERNAL_ERROR,
                               "Service temporarily unavailable");
@@ -381,11 +356,10 @@ namespace rpc
                                           const RpcRequest &request)
     {
         RpcResponse response;
-        response.setSequenceId(request.getSequenceId()); // 设置相同的序列号
+        response.setSequenceId(request.getSequenceId());
 
         try
         {
-            // 参数验证
             if (!ValidateRequest(request))
             {
                 SendErrorResponse(conn, request.getSequenceId(),
@@ -394,7 +368,6 @@ namespace rpc
                 return;
             }
 
-            // 使用ServiceManager的同步处理方法，避免双重异步
             std::string result;
             bool success = ServiceManager::GetInstance().HandleRpcRequest(
                 request.getServiceName(),
@@ -411,7 +384,6 @@ namespace rpc
                 return;
             }
 
-            // 发送成功响应
             SendSuccessResponse(conn, request.getSequenceId(), result);
         }
         catch (const std::exception &e)
@@ -467,7 +439,6 @@ namespace rpc
                                    const RpcResponse &response,
                                    const std::string &response_type)
     {
-        // 序列化响应
         std::string serialized_data;
         if (!response.Serialize(serialized_data))
         {
@@ -475,7 +446,6 @@ namespace rpc
             return;
         }
         
-        // 压缩数据
         std::string compressed_data;
         if (!ZstdCompress::getInstance().CompressString(serialized_data, compressed_data))
         {
@@ -483,7 +453,6 @@ namespace rpc
             return;
         }
         
-        // 加密数据
         std::string encrypted_data;
         if (!AesEncrypt::getInstance().Encrypt(compressed_data, encrypted_data))
         {
@@ -507,7 +476,6 @@ namespace rpc
             return;
         }
 
-        // 检查连接是否有效
         if (!conn->IsValid())
         {
             LOG_ERROR("Connection is invalid, fd: {}, state: {}", fd, static_cast<int>(conn->GetState()));
@@ -515,7 +483,6 @@ namespace rpc
             return;
         }
 
-        // 读取数据
         if (!conn->Read())
         {
             // LOG_ERROR("Failed to read data from fd: {}", fd);
@@ -523,7 +490,6 @@ namespace rpc
             return;
         }
 
-        // 处理读取到的数据
         if (!conn->ProcessMessage())
         {
             LOG_ERROR("Failed to process message from fd: {}", fd);
@@ -534,29 +500,27 @@ namespace rpc
 
     void MessageCycle::RemoveConnection(int fd)
     {
-        // 首先从epoll中移除文件描述符
         RemoveInvalidFileDescriptor(fd);
         
-        // 然后从连接管理器中移除连接
         connection_manager_->RemoveConnection(fd);
     }
 
     void MessageCycle::Loop()
     {
         LOG_INFO("Message cycle loop started");
-        running_ = true; // 确保循环开始时 running_ 为 true
+        running_ = true;
 
         const int MAX_EVENTS = 1024;
-        while (running_ && !stop_flag.load())  // 检查两个停止条件
+        while (running_ && !stop_flag.load())
         {
 #ifdef __APPLE__
             struct kevent events[MAX_EVENTS];
-            struct timespec timeout = {1, 0}; // 1秒超时
+            struct timespec timeout = {1, 0};
 
             int nev = kevent(kqueue_fd_, nullptr, 0, events, MAX_EVENTS, &timeout);
             if (nev < 0)
             {
-                if (errno == EINTR || stop_flag.load())  // 信号中断时也退出
+                if (errno == EINTR || stop_flag.load())
                 {
                     // LOG_INFO("Message cycle interrupted by signal");
                     break;
@@ -565,17 +529,17 @@ namespace rpc
                 break;
             }
 
-            if (nev > 0 && !stop_flag.load())  // 只有在没有停止信号时才处理事件
+            if (nev > 0 && !stop_flag.load())
             {
                 HandleKqueueEvents(events, nev);
             }
 #else
             struct epoll_event events[MAX_EVENTS];
-            int nev = epoll_wait(epoll_fd_, events, MAX_EVENTS, 1000); // 1秒超时
+            int nev = epoll_wait(epoll_fd_, events, MAX_EVENTS, 1000);
 
             if (nev < 0)
             {
-                if (errno == EINTR || stop_flag.load())  // 信号中断时也退出
+                if (errno == EINTR || stop_flag.load())
                 {
                     // LOG_INFO("Message cycle interrupted by signal");
                     break;
@@ -585,13 +549,12 @@ namespace rpc
             }
             // // LOG_INFO("epoll_wait nev");
 
-            if (nev > 0 && !stop_flag.load())  // 只有在没有停止信号时才处理事件
+            if (nev > 0 && !stop_flag.load())
             {
                 HandleEpollEvents(events, nev);
             }
 #endif
             
-            // 定期检查停止标志
             if (stop_flag.load())
             {
                 // LOG_INFO("Stop flag detected, exiting message loop");
@@ -612,13 +575,11 @@ namespace rpc
 
         std::lock_guard<std::mutex> lock(mutex_);
 
-        // 检查是否是监听 socket
         if (listen_fds_.find(fd) != listen_fds_.end())
         {
             return true;
         }
 
-        // 检查是否是有效的客户端连接
         if (connection_manager_->GetConnection(fd))
         {
             return true;

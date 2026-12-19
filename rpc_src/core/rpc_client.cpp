@@ -18,18 +18,15 @@ namespace rpc
     {
         try
         {
-            // 1. 加载配置
             if (!loadConfig(config_path))
             {
                 throw std::runtime_error("Failed to load RPC client config");
             }
-            // 2. 初始化连接
             if (!initSocket(socket_fd_))
             {
                 throw std::runtime_error("Failed to initialize socket");
             }
 
-            // 3. 连接服务器
             if (!Connect())
             {
                 throw std::runtime_error("Failed to connect to RPC server");
@@ -79,7 +76,6 @@ namespace rpc
         timeout_ms_ = rpc_client_config.GetTimeout();
         zk_namespace_ = rpc_client_config.GetZkNamespace();
         
-        // 初始化ZkConnHandler
         auto &zk_conn_handler = ZkConnHandler::GetInstance();
         nlohmann::json zk_config;
         zk_config["zk_host"] = rpc_client_config.GetZkHost();
@@ -99,7 +95,6 @@ namespace rpc
     bool RpcClient::validateServerInfo(const std::string &ip, int port, int fd)
     {
 
-        // 验证 IP 地址
         if (ip.empty())
         {
             LOG_ERROR("Empty IP address");
@@ -107,7 +102,6 @@ namespace rpc
             return false;
         }
 
-        // 验证 IP 地址格式
         struct sockaddr_in sa;
         if (inet_pton(AF_INET, ip.c_str(), &(sa.sin_addr)) != 1)
         {
@@ -116,7 +110,6 @@ namespace rpc
             return false;
         }
 
-        // 验证端口号
         if (port <= 0 || port > 65535)
         {
             LOG_ERROR("Invalid port number: {}", port);
@@ -130,20 +123,16 @@ namespace rpc
     bool RpcClient::tryConnect(int socket_fd, const struct sockaddr_in &server_addr, int retry_count)
     {
 
-        // 设置非阻塞模式
         int flags = fcntl(socket_fd, F_GETFL, 0);
         fcntl(socket_fd, F_SETFL, flags | O_NONBLOCK);
 
-        // 尝试连接
         int ret = connect(socket_fd, (struct sockaddr *)&server_addr, sizeof(server_addr));
         if (ret == 0)
         {
-            // 连接立即成功
-            fcntl(socket_fd, F_SETFL, flags); // 恢复阻塞模式
+            fcntl(socket_fd, F_SETFL, flags);
             return true;
         }
 
-        // 检查连接错误
         if (errno != EINPROGRESS && errno != EALREADY)
         {
             LOG_ERROR("Connect failed (attempt {}/{}): {} (errno: {})", 
@@ -151,7 +140,6 @@ namespace rpc
             return false;
         }
 
-        // 等待连接完成
         fd_set write_fds;
         struct timeval timeout;
         timeout.tv_sec = timeout_ms_ / 1000;
@@ -169,7 +157,6 @@ namespace rpc
             return false;
         }
 
-        // 检查连接是否真的建立成功
         int error = 0;
         socklen_t len = sizeof(error);
         if (getsockopt(socket_fd, SOL_SOCKET, SO_ERROR, &error, &len) < 0 || error != 0)
@@ -180,7 +167,6 @@ namespace rpc
             return false;
         }
 
-        // 恢复阻塞模式
         fcntl(socket_fd, F_SETFL, flags);
 
         return true;
@@ -230,13 +216,11 @@ namespace rpc
         server_addr.sin_port = htons(server_port);
 
         int retry_count = 0;
-        // 重试连接
         while (retry_count < retry_times_)
         {
             // CLIENT_INFO("try connect, server_ip: {}, server_port: {}, retry_count: {}", 
             //             server_ip, server_port, retry_count);
             
-            // 每次重试都创建新的socket
             int socket_fd;
             if (!initSocket(socket_fd))
             {
@@ -245,7 +229,6 @@ namespace rpc
                 continue;
             }
 
-    
             if (!validateServerInfo(server_ip, server_port, socket_fd))
             {
                 close(socket_fd);
@@ -262,7 +245,6 @@ namespace rpc
                 return true;
             }
             
-            // 连接失败，关闭socket
             close(socket_fd);
             retry_count++;
         }

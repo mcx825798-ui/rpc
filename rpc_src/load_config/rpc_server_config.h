@@ -13,9 +13,6 @@
 #include "zk_conn_handler.h"
 #include "load_balancer.h"
 
-/**
- * 加载 rpc_server_config.json 文件，服务端的配置
- **/
 namespace rpc
 {
 

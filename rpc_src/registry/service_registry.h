@@ -11,14 +11,11 @@ public:
     ServiceRegistry(const std::string &zk_hosts);
     ~ServiceRegistry();
 
-    // 注册服务
     bool registerService(const std::string &service_name,
                          const std::string &service_address);
 
-    // 发现服务
 
 
-    // 检查连接状态
     bool isConnected() const;
 
 private:

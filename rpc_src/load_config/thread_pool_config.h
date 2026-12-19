@@ -33,9 +33,9 @@ namespace rpc
         ThreadPoolConfig &operator=(ThreadPoolConfig &&) = delete;
 
     private:
-        uint16_t max_threads_ = 0;     // 线程池最大线程数
-        uint32_t queue_size_ = 0;      // 任务队列大小
-        uint32_t keep_alive_time_ = 0; // 线程空闲存活时间(秒)
-        uint16_t core_threads_ = 0;    // 核心线程数
+        uint16_t max_threads_ = 0;
+        uint32_t queue_size_ = 0;
+        uint32_t keep_alive_time_ = 0;
+        uint16_t core_threads_ = 0;
     };
 } // namespace rpc

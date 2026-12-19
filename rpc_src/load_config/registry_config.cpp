@@ -5,9 +5,6 @@
 
 using json = nlohmann::json;
 
-/**
- 加载 registry_config.json 文件，并设置服务名、版本、注册中心节点信息, 没太多难的东西
- **/
 namespace rpc
 {
     bool ServiceRegistryConfig::InitRegistryConfig(const std::string &config_file)

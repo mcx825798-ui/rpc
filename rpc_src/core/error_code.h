@@ -6,19 +6,15 @@
 namespace rpc
 {
 
-    // RPC 错误码枚举
     enum class ErrorCode : uint32_t
     {
-        // 成功
         SUCCESS = 0,
 
-        // 系统级错误 (1-999)
         SYSTEM_ERROR = 1,
         UNKNOWN_ERROR = 2,
         OPERATION_TIMEOUT = 3,
         MEMORY_ALLOCATION_ERROR = 4,
 
-        // 网络相关错误 (1000-1999)
         NETWORK_ERROR = 1000,
         CONNECTION_LOST = 1001,
         SOCKET_ERROR = 1002,
@@ -28,34 +24,28 @@ namespace rpc
         SEND_FAILED = 1006,
         RECEIVE_FAILED = 1007,
 
-        // 序列化相关错误 (2000-2999)
         SERIALIZE_ERROR = 2000,
         DESERIALIZE_ERROR = 2001,
         INVALID_MESSAGE_FORMAT = 2002,
         PROTOCOL_ERROR = 2003,
 
-        // 服务相关错误 (3000-3999)
         SERVICE_NOT_FOUND = 3000,
         METHOD_NOT_FOUND = 3001,
         SERVICE_ALREADY_EXISTS = 3002,
         INVALID_SERVICE_NAME = 3003,
         SERVICE_UNAVAILABLE = 3004,
 
-        // 参数相关错误 (4000-4999)
         INVALID_ARGUMENT = 4000,
         ARGUMENT_OUT_OF_RANGE = 4001,
         INVALID_CONFIG = 4002,
 
-        // 其他业务错误 (5000-5999)
         BUSINESS_ERROR = 5000,
 
-        // 客户端错误 (6000-6999)
         INVALID_REQUEST = 6000,
         METHOD_ERROR = 6001,
         INTERNAL_ERROR = 6002,
     };
 
-    // 错误信息类
     class Error
     {
     public:
@@ -100,7 +90,6 @@ namespace rpc
         }
     };
 
-    // 错误结果类
     class ErrorResult
     {
     public:

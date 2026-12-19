@@ -10,7 +10,7 @@ namespace rpc
     public:
         std::string GetServiceName() const override
         {
-            return "RpcService"; // 服务名，这里可以自己定义
+            return "RpcService";
         }
 
         bool HandleRequest(const std::string &method_name,
@@ -19,17 +19,14 @@ namespace rpc
         {
             if (method_name == "Echo")
             {
-                // 解析请求参数
                 try
                 {
                     nlohmann::json request = nlohmann::json::parse(args);
                     
-                    // 创建JSON响应
                     nlohmann::json response;
                     response["echo"] = "Hello from the RPC server";
                     response["received_message"] = request.value("message", "");
                     
-                    // 序列化为字符串返回
                     result = response.dump();
                     return true;
                 }
@@ -37,7 +34,6 @@ namespace rpc
                 {
                     LOG_ERROR("Failed to process Echo request: {}", e.what());
                     
-                    // 返回错误的JSON响应
                     nlohmann::json error_response;
                     error_response["error"] = "Invalid request format";
                     result = error_response.dump();

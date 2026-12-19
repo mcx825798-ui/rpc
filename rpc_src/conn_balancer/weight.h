@@ -16,7 +16,6 @@ namespace rpc
                 return "";
             }
 
-            // 这里简单处理，实际中可能需要从配置或服务注册中心获取权重
             std::vector<int> weights(instances.size(), 1);
 
             int total_weight = 0;

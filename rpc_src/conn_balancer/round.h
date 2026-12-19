@@ -16,8 +16,6 @@ namespace rpc
             {
                 return "";
             }
-            // 使用原子操作获取下一个索引，通过模运算确保索引始终在有效范围内
-            // 这样避免了检查-然后-重置的竞态条件
             size_t index = current_index_.fetch_add(1) % instances.size();
             return instances[index];
         }

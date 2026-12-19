@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 project(rpc VERSION 1.0)
 
-# 确保使用 vcpkg
 if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
         CACHE STRING "Vcpkg toolchain file")
@@ -13,24 +12,20 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64")
     
-    # 添加编译定义
     add_definitions(-DTHREADED)
     add_definitions(-DZK_DEPRECATED=1)
 endif()
 
-# 使用 vcpkg 查找所有依赖
 find_package(Protobuf CONFIG REQUIRED)
 find_package(absl CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(zstd CONFIG REQUIRED)
 find_package(cryptopp CONFIG REQUIRED)
-find_package(zookeeper CONFIG REQUIRED)  # 使用 vcpkg 的 ZooKeeper
+find_package(zookeeper CONFIG REQUIRED)
 
-# 设置源代码目录
 set(RPC_SOURCE_DIR ${CMAKE_SOURCE_DIR}/rpc_src)
 
-# 收集公共源文件（排除 core 目录，因为它包含 main 文件）
 file(GLOB_RECURSE COMMON_SOURCES
     "${RPC_SOURCE_DIR}/compress_data/*.cpp"
     "${RPC_SOURCE_DIR}/conn_balancer/*.cpp"
@@ -47,12 +42,10 @@ file(GLOB_RECURSE COMMON_SOURCES
 
 )
 
-# 过滤掉测试文件和 demo 文件
 list(FILTER COMMON_SOURCES EXCLUDE REGEX ".*test.*\\.cpp$")
 list(FILTER COMMON_SOURCES EXCLUDE REGEX ".*demo.*\\.cpp$")
 list(FILTER COMMON_SOURCES EXCLUDE REGEX ".*main\\.cpp$")
 
-# 收集客户端和服务器特定源文件
 set(CLIENT_SOURCES
     ${RPC_SOURCE_DIR}/core/rpc_client.cpp
     ${RPC_SOURCE_DIR}/core/client_main.cpp
@@ -67,7 +60,6 @@ set(STRESS_TEST_SOURCES
     ${RPC_SOURCE_DIR}/tools/stress_test_client.cpp
 )
 
-# 创建可执行文件
 add_executable(rpc_server 
     ${COMMON_SOURCES}
     ${SERVER_SOURCES}
@@ -89,7 +81,6 @@ add_executable(stress_test_client
     ${STRESS_TEST_SOURCES}
 )
 
-# 设置包含目录和链接库
 foreach(target rpc_server rpc_client stress_test_client)
     target_include_directories(${target} PRIVATE
         ${PROJECT_SOURCE_DIR}

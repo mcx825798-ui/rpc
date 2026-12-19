@@ -10,7 +10,6 @@
 namespace rpc
 {
 
-    // 前向声明
     class RpcMessage;
     class RpcRequest;
     class RpcResponse;
@@ -25,14 +24,12 @@ namespace rpc
             DISCONNECTED
         };
 
-        // 定义消息回调函数类型
         using MessageCallback = std::function<void(const std::shared_ptr<Connection> &, const RpcRequest &)>;
         using CloseCallback = std::function<void(const std::shared_ptr<Connection> &)>;
 
         explicit Connection(int fd);
         ~Connection();
 
-        // 基础 IO 操作
         bool Read();
         bool Write(const std::string &data);
         bool Write(const RpcResponse &response);
@@ -40,21 +37,18 @@ namespace rpc
         bool IsValid() const { return fd_ > 0 && state_ == State::CONNECTED; }
         bool ReadWithTimeout(int timeout_ms);
 
-        // 获取连接信息
         int GetFd() const { return fd_; }
         const std::string &GetPeerAddress() const { return peer_addr_; }
         uint16_t GetPeerPort() const { return peer_port_; }
         State GetState() const { return state_; }
 
-        // 获取读缓冲区数据（客户端使用）
         std::string GetReadBufferData() 
         {
             std::string data(read_buffer_.begin(), read_buffer_.end());
-            read_buffer_.clear(); // 清空缓冲区
+            read_buffer_.clear();
             return data;
         }
 
-        // 设置回调
         void SetMessageCallback(const MessageCallback &cb) { message_callback_ = cb; }
         void SetCloseCallback(const CloseCallback &cb) { close_callback_ = cb; }
 

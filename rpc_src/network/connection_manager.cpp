@@ -15,7 +15,6 @@ namespace rpc
         std::lock_guard<std::mutex> lock(mutex_);
         int fd = conn->GetFd();
 
-        // 检查是否已经存在
         auto it = connections_.find(fd);
         if (it != connections_.end())
         {
@@ -57,7 +56,6 @@ namespace rpc
         return connections_.size();
     }
 
-    // 关闭所有连接
     void ConnectionManager::CloseAll()
     {
         std::lock_guard<std::mutex> lock(mutex_);

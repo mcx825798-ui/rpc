@@ -7,13 +7,11 @@
 #include <filesystem>
 #include <iostream>
 #include "spdlog/spdlog.h"
-// 添加以下头文件
 #include "spdlog/sinks/stdout_color_sinks.h"
 #include "spdlog/sinks/daily_file_sink.h"
 #include "fmt/format.h"
 // ... rest of the code ...
 
-// 定义宏，使用更方便
 #define LOG_TRACE(...) SPDLOG_TRACE(__VA_ARGS__)
 #define LOG_DEBUG(...) SPDLOG_DEBUG(__VA_ARGS__)
 #define LOG_INFO(...) SPDLOG_INFO(__VA_ARGS__)
@@ -21,7 +19,6 @@
 #define LOG_ERROR(...) SPDLOG_ERROR(__VA_ARGS__)
 #define LOG_FATAL(...) SPDLOG_CRITICAL(__VA_ARGS__)
 
-// 客户端专用日志宏，使用INFO级别但添加[CLIENT]前缀
 #define CLIENT_INFO(...) SPDLOG_INFO("[CLIENT] " __VA_ARGS__)
 #define CLIENT_DEBUG(...) SPDLOG_DEBUG("[CLIENT] " __VA_ARGS__)
 #define CLIENT_WARN(...) SPDLOG_WARN("[CLIENT] " __VA_ARGS__)
@@ -53,7 +50,6 @@ public:
     {
         try
         {
-            // 创建日志目录
             std::filesystem::path log_path(log_dir);
             if (!std::filesystem::exists(log_path))
             {
@@ -64,7 +60,6 @@ public:
                 }
             }
 
-            // 创建控制台和文件日志记录器
             auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
             if (!console_sink)
             {
@@ -89,14 +84,11 @@ public:
                 return false;
             }
 
-            // 设置日志格式
             logger_->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] [%t] %v");
             logger_->set_level(spdlog::level::trace);
 
-            // 设置为默认logger
             spdlog::set_default_logger(logger_);
 
-            // 测试日志是否可写
             try
             {
                 // LOG_INFO("Logger initialized successfully");
@@ -116,7 +108,6 @@ public:
         }
     }
 
-    // 删除拷贝构造和赋值操作
     Logger(const Logger &) = delete;
     Logger &operator=(const Logger &) = delete;
 

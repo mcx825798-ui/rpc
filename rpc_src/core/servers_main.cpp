@@ -13,7 +13,6 @@
 #include "zk_conn_handler.h"
 #include "thread_pool_singleton.h"
 
-// 全局变量声明，用于优雅关闭
 static std::atomic<bool> g_shutdown_requested{false};
 static rpc::MessageCycle* g_message_cycle = nullptr;
 static std::shared_ptr<rpc::CreateSocket> g_socket_server = nullptr;
@@ -22,10 +21,8 @@ void SignalHandler(int sig)
 {
     LOG_INFO("Received signal: {}, initiating graceful shutdown", sig);
     
-    // 设置关闭标志
     g_shutdown_requested = true;
     
-    // 停止消息循环
     if (g_message_cycle) {
         g_message_cycle->Stop();
     } else {
@@ -33,23 +30,19 @@ void SignalHandler(int sig)
     }
 }
 
-// 优雅关闭函数
 void GracefulShutdown()
 {
     LOG_INFO("Starting graceful shutdown...");
     
-    // 停止接受新连接
     if (g_socket_server) {
         LOG_INFO("Closing server socket...");
-        g_socket_server.reset();  // 这会调用析构函数关闭socket
+        g_socket_server.reset();
     }
     
-    // 关闭所有现有连接
     LOG_INFO("Closing all connections...");
     auto& connection_manager = rpc::ConnectionManager::GetInstance();
     connection_manager.CloseAll();
     
-    // 优雅关闭线程池
     LOG_INFO("Shutting down ThreadPool...");
     if (meeting_ctrl::ThreadPoolSingleton::exists()) {
         if (meeting_ctrl::ThreadPoolSingleton::shutdown(std::chrono::seconds(10))) {
@@ -60,7 +53,6 @@ void GracefulShutdown()
         }
     }
     
-    // 清理ZooKeeper连接 - 在其他资源清理完成后
     LOG_INFO("Cleaning up ZooKeeper connections...");
     try {
         auto& zk_handler = rpc::ZkConnHandler::GetInstance();
@@ -77,11 +69,9 @@ void GracefulShutdown()
 
 int main(int argc, char *argv[])
 {
-    // 注册信号处理器
     signal(SIGINT, SignalHandler);
     signal(SIGTERM, SignalHandler);
     
-    // 确保在异常退出时也能清理资源
     std::atexit([]() {
         if (!g_shutdown_requested.load()) {
             LOG_WARN("Unexpected exit, performing cleanup...");
@@ -90,14 +80,12 @@ int main(int argc, char *argv[])
     });
 
     try {
-        // 初始化日志
         if (!Logger::GetInstance().Init())
         {
             std::cerr << "Failed to initialize logger" << std::endl;
             return -1;
         }
 
-        // 初始化配置
         std::string config_filename = "../config/rpc_server.json";
         auto &rpc_server_config = rpc::RpcServerConfig::GetInstance();
         if (!rpc_server_config.InitRpcServerConfig(config_filename))
@@ -106,10 +94,8 @@ int main(int argc, char *argv[])
             return 1;
         }
 
-        // 线程池配置
         auto thread_pool_config = rpc_server_config.GetThreadPoolConfig();
 
-        // 初始化线程池 - 在服务器启动时初始化
         LOG_INFO("Initializing ThreadPool...");
         meeting_ctrl::ThreadPoolStruct config;
         config.core_threads = thread_pool_config->GetCoreThreads();
@@ -123,14 +109,12 @@ int main(int argc, char *argv[])
             LOG_INFO("ThreadPool initialized successfully with {} threads", config.max_threads);
         }
 
-         // 服务端相关配置
         std::string servers_ip = rpc_server_config.GetServersIp();
         int servers_port = rpc_server_config.GetServersPort();
         int servers_max_connections = rpc_server_config.GetMaxConnections();
         int socket_timeout_ms = rpc_server_config.GetTimeout();
         std::string servers_name_prefix = rpc_server_config.GetServersNamePrefix();
 
-        // 创建socket服务器
         g_socket_server = rpc::CreateSocket::Create(servers_name_prefix, servers_port, servers_max_connections, socket_timeout_ms, servers_ip);
         if (!g_socket_server)
         {
@@ -138,7 +122,6 @@ int main(int argc, char *argv[])
             return 1;
         }
 
-        // 创建消息循环
         auto &connection_manager = rpc::ConnectionManager::GetInstance();
         auto message_cycle = std::make_unique<rpc::MessageCycle>(&connection_manager);
 
@@ -148,14 +131,12 @@ int main(int argc, char *argv[])
             return 1;
         }
 
-        // 添加监听套接字
         if (!message_cycle->AddListenFd(g_socket_server->GetFd()))
         {
             LOG_ERROR("add server socket to message cycle failed");
             return 1;
         }
 
-        // 在服务器启动时注册服务
         auto rpc_service = std::make_shared<rpc::RpcService>();
         if (!rpc::ServiceManager::GetInstance().RegisterService(rpc_service))
         {
@@ -163,7 +144,6 @@ int main(int argc, char *argv[])
             return 1;
         }
 
-        // 向 ZooKeeper 注册服务实例
         auto& zk_handler = rpc::ZkConnHandler::GetInstance();
         auto registry_config = rpc_server_config.GetServiceRegistryConfig();
         if (!zk_handler.registerServicesFromConfig(registry_config))
@@ -175,7 +155,6 @@ int main(int argc, char *argv[])
         g_message_cycle = message_cycle.get();
         LOG_INFO("Server starting, listening on {}:{}", servers_ip, servers_port);
         
-        // 运行消息循环
         message_cycle->Loop();
 
         LOG_INFO("Message loop ended, starting shutdown process");
@@ -190,7 +169,6 @@ int main(int argc, char *argv[])
         return 1;
     }
     
-    // 正常退出时的清理
     g_shutdown_requested = true;
     GracefulShutdown();
     

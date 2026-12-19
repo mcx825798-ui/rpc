@@ -7,12 +7,10 @@
 #include <fcntl.h>
 #include <errno.h>
 
-// 针对 macOS 的特殊处理
 #ifdef __APPLE__
 #include <sys/types.h>
 #include <sys/event.h>
 #include <sys/time.h>
-// macOS 下某些常量可能不同
 #ifndef SOL_TCP
 #define SOL_TCP IPPROTO_TCP
 #endif
@@ -79,7 +77,6 @@ namespace rpc
 
     bool CreateSocket::Init()
     {
-        // 创建 socket
         fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
         if (fd_ < 0)
         {
@@ -114,7 +111,6 @@ namespace rpc
             }
         }
 
-        // 绑定地址和端口
         if (::bind(fd_, (struct sockaddr *)&addr, sizeof(addr)) < 0)
         {
             LOG_ERROR("bind error, ip: {}, port: {}, errno: {}, error: {}",
@@ -124,7 +120,6 @@ namespace rpc
             return false;
         }
 
-        // 开始监听
         if (::listen(fd_, servers_max_connections_) < 0)
         {
             LOG_ERROR("listen error, errno: %d, error: %s", errno, strerror(errno));
@@ -140,17 +135,15 @@ namespace rpc
     bool CreateSocket::SetSocketOpt()
     {
 
-        // 设置发送超时
         struct timeval send_timeout;
-        send_timeout.tv_sec = socket_timeout_ms_ / 1000;           // 转换为秒
-        send_timeout.tv_usec = (socket_timeout_ms_ % 1000) * 1000; // 剩余毫秒转换为微秒
+        send_timeout.tv_sec = socket_timeout_ms_ / 1000;
+        send_timeout.tv_usec = (socket_timeout_ms_ % 1000) * 1000;
         if (setsockopt(fd_, SOL_SOCKET, SO_SNDTIMEO, &send_timeout, sizeof(send_timeout)) < 0)
         {
             LOG_ERROR("set send timeout error, errno: {}, error: {}", errno, strerror(errno));
             return false;
         }
 
-        // 设置接收超时
         struct timeval recv_timeout;
         recv_timeout.tv_sec = socket_timeout_ms_ / 1000;
         recv_timeout.tv_usec = (socket_timeout_ms_ % 1000) * 1000;
@@ -160,7 +153,6 @@ namespace rpc
             return false;
         }
 
-        // 设置地址重用
         int reuse = 1;
         if (::setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0)
         {
@@ -169,7 +161,6 @@ namespace rpc
         }
 
 #ifdef __APPLE__
-        // macOS 特定：设置端口重用
         if (::setsockopt(fd_, SOL_SOCKET, SO_REUSEPORT, &reuse, sizeof(reuse)) < 0)
         {
             LOG_ERROR("set SO_REUSEPORT error, errno: %d, error: %s", errno, strerror(errno));
@@ -177,7 +168,6 @@ namespace rpc
         }
 #endif
 
-        // 设置 TCP NODELAY
         int nodelay = 1;
         if (::setsockopt(fd_, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay)) < 0)
         {
@@ -185,7 +175,6 @@ namespace rpc
             return false;
         }
 
-        // 设置非阻塞
         int flags = ::fcntl(fd_, F_GETFL, 0);
         if (flags < 0)
         {
@@ -199,7 +188,6 @@ namespace rpc
             return false;
         }
 
-        // 设置 TCP keepalive
         int keepalive = 1;
         if (::setsockopt(fd_, SOL_SOCKET, SO_KEEPALIVE, &keepalive, sizeof(keepalive)) < 0)
         {
@@ -215,19 +203,17 @@ namespace rpc
         struct sockaddr_in client_addr;
         socklen_t client_len = sizeof(client_addr);
 
-        // 接受新连接
         int client_fd = ::accept(fd_, (struct sockaddr *)&client_addr, &client_len);
         if (client_fd < 0)
         {
             if (errno == EAGAIN || errno == EWOULDBLOCK)
             {
-                return -1; // 非阻塞模式下正常返回
+                return -1;
             }
             LOG_ERROR("accept error, errno: {}, error: {}", errno, strerror(errno));
             return -1;
         }
 
-        // 设置非阻塞
         int flags = fcntl(client_fd, F_GETFL, 0);
         if (flags < 0 || fcntl(client_fd, F_SETFL, flags | O_NONBLOCK) < 0)
         {
@@ -236,7 +222,6 @@ namespace rpc
             return -1;
         }
 
-        // 记录客户端信息
         char client_ip[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &client_addr.sin_addr, client_ip, sizeof(client_ip));
 
